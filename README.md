@@ -122,6 +122,7 @@ Documentation lives in this repository:
 - [Daily use](docs/usage.md): project references, updates, key storage, devices, recovery, delivery scenarios, and troubleshooting.
 - [Self-hosting](docs/deployment.md): start a server, restrict access, back up, restore, and upgrade.
 - [Glossary](GLOSSARY.md): vaults, items, devices, and grants.
+- [Privacy](PRIVACY.md): what Veil sends over the network and what the server stores.
 
 ## Contributing
 

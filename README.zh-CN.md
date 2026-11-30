@@ -113,6 +113,7 @@ veil audit
 - [日常使用](docs/usage.md)：项目引用、更新、密钥存储、设备、恢复、交付场景和排错。
 - [自托管](docs/deployment.md)：启动服务器、限制访问、备份、恢复和升级。
 - [术语表](GLOSSARY.md)：vault、item、设备和授权。
+- [隐私](PRIVACY.md)：Veil 会访问哪些网络地址，服务器存储哪些数据。
 
 ## 参与贡献
 
