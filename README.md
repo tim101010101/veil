@@ -1,5 +1,7 @@
 # Veil
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/tim101010101-veil-xzauuk?v=4458af835203cf5829621cf8b90cf4c5)](https://m8ven.ai/mcp/tim101010101-veil-xzauuk?s=readme)
+
 English | [简体中文](README.zh-CN.md)
 
 A self-hosted secrets vault for command-line tools, CI workloads, and AI agents.

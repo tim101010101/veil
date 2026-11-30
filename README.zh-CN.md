@@ -1,5 +1,7 @@
 # Veil
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/tim101010101-veil-xzauuk?v=4458af835203cf5829621cf8b90cf4c5)](https://m8ven.ai/mcp/tim101010101-veil-xzauuk?s=readme)
+
 [English](README.md) | 简体中文
 
 > 本文是 [英文 README](README.md) 的翻译，两者不一致时以英文版为准。其他文档目前只有英文。
