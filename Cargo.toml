@@ -23,7 +23,7 @@ veil-presence = { path = "crates/veil-presence", version = "0.4.2" }
 veil-proto = { path = "crates/veil-proto", version = "0.4.2" }
 
 anyhow = "1"
-base64 = "0.22"
+base64 = "0.23"
 # The Bitwarden SDK owns all Item cryptography. Pinned exactly: a bump is a
 # deliberate change that regenerates the golden fixtures in crates/veil-core/tests/fixtures.
 bitwarden-core = { version = "=4.0.0", features = ["internal"] }

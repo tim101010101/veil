@@ -3990,7 +3990,7 @@ version = "0.4.2"
 dependencies = [
  "anyhow",
  "assert_cmd",
- "base64 0.22.1",
+ "base64 0.23.1",
  "clap",
  "data-encoding",
  "ed25519-dalek",
@@ -4026,7 +4026,7 @@ dependencies = [
 name = "veil-core"
 version = "0.4.2"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "bitwarden-core",
  "bitwarden-crypto",
  "bitwarden-encoding",
@@ -4044,7 +4044,7 @@ version = "0.4.2"
 dependencies = [
  "anyhow",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bitwarden-api-api",
  "bitwarden-api-identity",
  "clap",
