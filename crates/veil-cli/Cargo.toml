@@ -19,11 +19,11 @@ clap = { workspace = true }
 ed25519-dalek = { workspace = true }
 sha2 = { workspace = true }
 flate2 = "1"
-jiff = "0.2"
+jiff = "1.0"
 tar = "0.4"
 semver = "1"
 data-encoding = "2"
-nix = { version = "0.30", features = ["fs", "term"] }
+nix = { version = "0.32", features = ["fs", "term"] }
 terminal_size = "0.4"
 rand_core = { workspace = true }
 rpassword = { workspace = true }
@@ -42,7 +42,7 @@ veil-proto = { workspace = true }
 # Runs the child on a pseudo-terminal so output to a terminal can be redacted.
 portable-pty = "0.9"
 # Shows the two-step secret to an authenticator app as a terminal QR code.
-qrcode = { version = "0.14", default-features = false }
+qrcode = { version = "0.15", default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The device and account keys live in the login keychain.

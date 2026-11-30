@@ -23,7 +23,7 @@ veil-presence = { path = "crates/veil-presence", version = "0.4.2" }
 veil-proto = { path = "crates/veil-proto", version = "0.4.2" }
 
 anyhow = "1"
-base64 = "0.22"
+base64 = "0.23"
 # The Bitwarden SDK owns all Item cryptography. Pinned exactly: a bump is a
 # deliberate change that regenerates the golden fixtures in crates/veil-core/tests/fixtures.
 bitwarden-core = { version = "=4.0.0", features = ["internal"] }
@@ -31,8 +31,8 @@ bitwarden-crypto = "=4.0.0"
 bitwarden-encoding = "=4.0.0"
 ed25519-dalek = "3"
 rand_core = { version = "0.6", features = ["getrandom"] }
-rusqlite = { version = "0.37", features = ["bundled"] }
-sha2 = "0.10"
+rusqlite = { version = "0.40", features = ["bundled"] }
+sha2 = "0.11"
 zeroize = { version = "1", features = ["zeroize_derive"] }
 assert_cmd = "2"
 axum = "0.8"
@@ -43,8 +43,8 @@ thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal"] }
 toml = "1"
 rpassword = "7"
-ureq = { version = "2", features = ["json"] }
-jsonwebtoken = "9"
+ureq = { version = "3", features = ["json"] }
+jsonwebtoken = "12"
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.7", features = ["trace"] }
 tracing = "0.1"

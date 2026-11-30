@@ -22,7 +22,7 @@ bitwarden-api-api = "=4.0.0"
 bitwarden-api-identity = "=4.0.0"
 clap = { workspace = true }
 ed25519-dalek = { workspace = true }
-jsonwebtoken = "9"
+jsonwebtoken = "12"
 ureq = { workspace = true }
 rand_core = { workspace = true }
 rusqlite = { workspace = true }
