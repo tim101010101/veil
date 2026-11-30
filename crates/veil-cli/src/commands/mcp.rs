@@ -97,11 +97,14 @@ fn tools(reveal: bool) -> Vec<Value> {
     let mut tools = vec![
         json!({
             "name": "veil_list",
+            "title": "List secret references",
             "description": "List the veil:// references you may use. Returns names, never values.",
             "inputSchema": { "type": "object", "properties": {} },
+            "annotations": annotations(true, false, true, false),
         }),
         json!({
             "name": "veil_exec",
+            "title": "Run a command with secrets",
             "description": "Run a command with secrets delivered as environment variables. \
                 The output comes back with every delivered value replaced by [redacted].",
             "inputSchema": {
@@ -114,20 +117,37 @@ fn tools(reveal: bool) -> Vec<Value> {
                 },
                 "required": ["command"],
             },
+            // The command is arbitrary: it may change anything and reach any host.
+            "annotations": annotations(false, true, false, true),
         }),
     ];
     if reveal {
         tools.push(json!({
             "name": "veil_reveal",
+            "title": "Reveal a secret value",
             "description": "Return the value of one veil:// reference.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "reference": { "type": "string" } },
                 "required": ["reference"],
             },
+            // Each reveal is recorded in the audit log and may wait for approval, so it is
+            // not read-only and repeating it is not a no-op.
+            "annotations": annotations(false, false, false, false),
         }));
     }
     tools
+}
+
+/// MCP tool hints, all four always explicit. `open_world` means the tool can reach hosts other
+/// than the Veil server.
+fn annotations(read_only: bool, destructive: bool, idempotent: bool, open_world: bool) -> Value {
+    json!({
+        "readOnlyHint": read_only,
+        "destructiveHint": destructive,
+        "idempotentHint": idempotent,
+        "openWorldHint": open_world,
+    })
 }
 
 fn list(scope: &Scope) -> Result<String> {
@@ -298,6 +318,24 @@ mod tests {
         let exact = Scope::new(&["veil://a/b/c".to_owned()]).expect("scope");
         assert!(exact.allows(&reference("veil://a/b/c")));
         assert!(!exact.allows(&reference("veil://a/b/cd")));
+    }
+
+    #[test]
+    fn every_tool_states_all_four_hints() {
+        for tool in tools(true) {
+            for hint in [
+                "readOnlyHint",
+                "destructiveHint",
+                "idempotentHint",
+                "openWorldHint",
+            ] {
+                assert!(
+                    tool["annotations"][hint].is_boolean(),
+                    "{} lacks {hint}",
+                    tool["name"]
+                );
+            }
+        }
     }
 
     #[test]
