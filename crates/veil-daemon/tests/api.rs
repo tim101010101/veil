@@ -1400,7 +1400,8 @@ async fn a_workload_exchanges_a_real_oidc_token() {
     use jsonwebtoken::{Algorithm, EncodingKey, Header};
     use rsa::traits::PublicKeyParts;
 
-    let key = rsa::RsaPrivateKey::new(&mut rand_core::OsRng, 2048).expect("rsa key");
+    let key = rsa::PrivateKey::new(&mut rsa::rand_core::UnwrapErr(getrandom::SysRng), 2048)
+        .expect("rsa key");
     let encoding = EncodingKey::from_rsa_der(
         rsa::pkcs1::EncodeRsaPrivateKey::to_pkcs1_der(&key)
             .expect("der")
@@ -1415,8 +1416,8 @@ async fn a_workload_exchanges_a_real_oidc_token() {
             "kid": "test",
             "alg": "RS256",
             "use": "sig",
-            "n": URL_SAFE_NO_PAD.encode(key.n().to_bytes_be()),
-            "e": URL_SAFE_NO_PAD.encode(key.e().to_bytes_be()),
+            "n": URL_SAFE_NO_PAD.encode(key.n().to_be_bytes_trimmed_vartime()),
+            "e": URL_SAFE_NO_PAD.encode(key.e().to_be_bytes_trimmed_vartime()),
         }]
     });
     let served = issuer.clone();

@@ -93,8 +93,11 @@ pub struct DeviceKeys {
 impl DeviceKeys {
     /// Draws both keys from the operating system.
     pub fn generate() -> Self {
+        use rand_core::RngCore as _;
+        let mut seed = zeroize::Zeroizing::new([0u8; ed25519_dalek::SECRET_KEY_LENGTH]);
+        rand_core::OsRng.fill_bytes(seed.as_mut());
         Self {
-            signing: SigningKey::generate(&mut rand_core::OsRng),
+            signing: SigningKey::from_bytes(&seed),
             sealing: SealingKey::generate(),
         }
     }

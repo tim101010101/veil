@@ -45,7 +45,8 @@ uuid = { workspace = true }
 veil-proto = { workspace = true }
 
 [dev-dependencies]
-rsa = { version = "0.9", features = ["sha2"] }
+rsa = "0.10"
+getrandom = { version = "0.4", features = ["sys_rng"] }
 tower = { workspace = true }
 
 [lints]

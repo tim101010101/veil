@@ -552,7 +552,8 @@ fn ci_with_oidc() {
     let world = World::new("oidc");
     let dir = project(&world, "repo", &[("DEPLOY_TOKEN", "scenario-ci-token")]);
 
-    let key = rsa::RsaPrivateKey::new(&mut rand_core::OsRng, 2048).expect("rsa key");
+    let key = rsa::PrivateKey::new(&mut rsa::rand_core::UnwrapErr(getrandom::SysRng), 2048)
+        .expect("rsa key");
     let encoding = EncodingKey::from_rsa_der(
         rsa::pkcs1::EncodeRsaPrivateKey::to_pkcs1_der(&key)
             .expect("der")
@@ -562,8 +563,8 @@ fn ci_with_oidc() {
     let issuer = format!("http://{}", listener.local_addr().expect("addr"));
     let jwks = json!({ "keys": [{
         "kty": "RSA", "kid": "ci", "alg": "RS256", "use": "sig",
-        "n": URL_SAFE_NO_PAD.encode(key.n().to_bytes_be()),
-        "e": URL_SAFE_NO_PAD.encode(key.e().to_bytes_be()),
+        "n": URL_SAFE_NO_PAD.encode(key.n().to_be_bytes_trimmed_vartime()),
+        "e": URL_SAFE_NO_PAD.encode(key.e().to_be_bytes_trimmed_vartime()),
     }]});
     let served = issuer.clone();
     std::thread::spawn(move || {

@@ -1,0 +1,20 @@
+# Supply-chain policy for the whole workspace. CI runs:
+#
+#   cargo deny check advisories
+#
+# The server's cryptography boundary has its own policy in crates/veil-daemon/deny.toml.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every ignore names the advisory, why Veil is not exposed, and what lifts it.
+ignore = [
+    # bitwarden-state 4.0.0 pins rusqlite below 0.41, so the bundled SQLite cannot reach 3.54
+    # yet. The bug needs a database file and its -wal written by a less trusted party: veild
+    # opens only the database its operator configures, and the CLI opens none. Remove when the
+    # SDK allows rusqlite 0.41.
+    { id = "RUSTSEC-2026-0459", reason = "pinned by bitwarden-state; veild opens only its operator's database" },
+    # chrono reaches Veil only through the Bitwarden SDK. Remove when the SDK drops it.
+    { id = "RUSTSEC-2026-0543", reason = "unmaintained, transitive through the Bitwarden SDK" },
+]

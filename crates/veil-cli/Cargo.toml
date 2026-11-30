@@ -53,7 +53,8 @@ assert_cmd = { workspace = true }
 base64 = { workspace = true }
 jsonwebtoken = { workspace = true }
 rand_core = { workspace = true }
-rsa = { version = "0.9", features = ["sha2"] }
+rsa = "0.10"
+getrandom = { version = "0.4", features = ["sys_rng"] }
 serde_json = { workspace = true }
 
 [lints]

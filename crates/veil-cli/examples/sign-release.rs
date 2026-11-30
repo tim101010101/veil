@@ -64,7 +64,9 @@ fn main() -> Result<()> {
 
 fn keygen(path: &Path) -> Result<()> {
     use std::os::unix::fs::OpenOptionsExt as _;
-    let key = SigningKey::generate(&mut rand_core::OsRng);
+    let mut seed = [0u8; ed25519_dalek::SECRET_KEY_LENGTH];
+    rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut seed);
+    let key = SigningKey::from_bytes(&seed);
     let mut file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
