@@ -23,7 +23,7 @@ jiff = "0.2"
 tar = "0.4"
 semver = "1"
 data-encoding = "2"
-nix = { version = "0.30", features = ["fs", "term"] }
+nix = { version = "0.32", features = ["fs", "term"] }
 terminal_size = "0.4"
 rand_core = { workspace = true }
 rpassword = { workspace = true }
