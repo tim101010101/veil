@@ -94,26 +94,33 @@ pub fn run(options: Options) -> Result<()> {
 }
 
 fn tools(reveal: bool) -> Vec<Value> {
+    // Hints are literal and come before the schema so that readers of the source see them too.
+    // `openWorldHint` means the tool can reach hosts other than the Veil server.
     let mut tools = vec![
         json!({
             "name": "veil_list",
             "title": "List secret references",
             "description": "List the veil:// references you may use. Returns names, never values.",
-            "inputSchema": { "type": "object", "properties": {} },
-            // Hints are literal so that readers of the source see them too. `openWorldHint` means
-            // the tool can reach hosts other than the Veil server.
             "annotations": {
                 "readOnlyHint": true,
                 "destructiveHint": false,
                 "idempotentHint": true,
                 "openWorldHint": false,
             },
+            "inputSchema": { "type": "object", "properties": {} },
         }),
         json!({
             "name": "veil_exec",
             "title": "Run a command with secrets",
             "description": "Run a command with secrets delivered as environment variables. \
                 The output comes back with every delivered value replaced by [redacted].",
+            // The command is arbitrary: it may change anything and reach any host.
+            "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": true,
+                "idempotentHint": false,
+                "openWorldHint": true,
+            },
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -124,13 +131,6 @@ fn tools(reveal: bool) -> Vec<Value> {
                 },
                 "required": ["command"],
             },
-            // The command is arbitrary: it may change anything and reach any host.
-            "annotations": {
-                "readOnlyHint": false,
-                "destructiveHint": true,
-                "idempotentHint": false,
-                "openWorldHint": true,
-            },
         }),
     ];
     if reveal {
@@ -138,11 +138,6 @@ fn tools(reveal: bool) -> Vec<Value> {
             "name": "veil_reveal",
             "title": "Reveal a secret value",
             "description": "Return the value of one veil:// reference.",
-            "inputSchema": {
-                "type": "object",
-                "properties": { "reference": { "type": "string" } },
-                "required": ["reference"],
-            },
             // Each reveal is recorded in the audit log and may wait for approval, so it is
             // not read-only and repeating it is not a no-op.
             "annotations": {
@@ -150,6 +145,11 @@ fn tools(reveal: bool) -> Vec<Value> {
                 "destructiveHint": false,
                 "idempotentHint": false,
                 "openWorldHint": false,
+            },
+            "inputSchema": {
+                "type": "object",
+                "properties": { "reference": { "type": "string" } },
+                "required": ["reference"],
             },
         }));
     }
