@@ -19,7 +19,7 @@ clap = { workspace = true }
 ed25519-dalek = { workspace = true }
 sha2 = { workspace = true }
 flate2 = "1"
-jiff = "0.2"
+jiff = "1.0"
 tar = "0.4"
 semver = "1"
 data-encoding = "2"

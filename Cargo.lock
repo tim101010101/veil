@@ -3996,7 +3996,7 @@ dependencies = [
  "ed25519-dalek",
  "flate2",
  "getrandom 0.4.3",
- "jiff 0.2.46",
+ "jiff 1.0.3",
  "jsonwebtoken",
  "nix 0.30.1",
  "portable-pty",
