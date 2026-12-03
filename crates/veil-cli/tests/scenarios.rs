@@ -882,6 +882,15 @@ impl Mcp {
     }
 }
 
+/// The text of a successful tool call.
+fn tool_text(response: &Value) -> String {
+    assert_eq!(response["result"]["isError"], json!(false), "{response}");
+    response["result"]["content"][0]["text"]
+        .as_str()
+        .expect("text")
+        .to_owned()
+}
+
 #[test]
 fn an_agent_running_its_own_commands() {
     let world = World::new("mcp");
@@ -894,38 +903,67 @@ fn an_agent_running_its_own_commands() {
     world.store("veil://example/demo-service/password", "demo-scenario:MCP");
     world.store("veil://admin/root/password", "scenario-root-password");
     let dir = world.dir("agent");
+    let project = world.dir("agent/project");
+    std::fs::write(
+        project.join("veil.toml"),
+        "vault = \"example\"\n\n[env]\nDEMO_TOKEN = \"veil://example/demo-service/password\"\n",
+    )
+    .expect("veil.toml");
 
     let mut mcp = Mcp::start(&world, &dir, &["--allow", "veil://example/*"]);
-    assert_eq!(mcp.tools(), vec!["veil_list", "veil_exec"]);
-
-    let listed = mcp.call(
-        "tools/call",
-        json!({ "name": "veil_list", "arguments": {} }),
+    assert_eq!(
+        mcp.tools(),
+        vec!["veil_list", "veil_exec", "veil_set", "veil_audit"]
     );
-    let listed = listed["result"]["content"][0]["text"]
-        .as_str()
-        .expect("text")
-        .to_owned();
+
+    // The project's bindings come first, then the scope by Vault with its approval policy.
+    let listed = tool_text(&mcp.call(
+        "tools/call",
+        json!({ "name": "veil_list", "arguments": { "cwd": "project" } }),
+    ));
     assert!(
-        listed.contains("veil://example/demo-service/password"),
+        listed.contains("DEMO_TOKEN = veil://example/demo-service/password  [ok]"),
         "{listed}"
     );
+    assert!(listed.contains("example (approval: none)"), "{listed}");
     assert!(!listed.contains("admin"), "outside the scope: {listed}");
 
-    let ran = mcp.call(
+    // A command line runs through sh; without env, the project's bindings are delivered.
+    let ran = tool_text(&mcp.call(
         "tools/call",
         json!({ "name": "veil_exec", "arguments": {
-            "command": ["sh", "-c", "[ \"$DEMO_TOKEN\" = demo-scenario:MCP ] && echo sent; echo token=$DEMO_TOKEN"],
-            "env": { "DEMO_TOKEN": "veil://example/demo-service/password" },
+            "command": "[ \"$DEMO_TOKEN\" = demo-scenario:MCP ] && echo sent; echo token=$DEMO_TOKEN; pwd",
+            "cwd": "project",
         }}),
-    );
-    let text = ran.to_string();
-    assert!(text.contains("sent"), "{text}");
-    assert!(text.contains(MARKER), "{text}");
+    ));
+    assert!(ran.starts_with("exit code 0"), "{ran}");
+    assert!(ran.contains("delivered: DEMO_TOKEN"), "{ran}");
+    assert!(ran.contains("sent") && ran.contains(MARKER), "{ran}");
+    assert!(ran.contains("/agent/project"), "{ran}");
     assert!(
-        !text.contains("demo-scenario:MCP"),
-        "the token reached the agent: {text}"
+        !ran.contains("demo-scenario:MCP"),
+        "the token reached the agent: {ran}"
     );
+
+    // An argument vector runs directly; env names a reference, and stdin feeds the command.
+    let ran = tool_text(&mcp.call(
+        "tools/call",
+        json!({ "name": "veil_exec", "arguments": {
+            "command": ["sh", "-c", "read line; echo \"$line $TOKEN\""],
+            "env": { "TOKEN": "veil://example/demo-service/password" },
+            "stdin": "hello\n",
+        }}),
+    ));
+    assert!(ran.contains(&format!("hello {MARKER}")), "{ran}");
+
+    // A command that outlives its timeout is killed, and the agent is told.
+    let ran = tool_text(&mcp.call(
+        "tools/call",
+        json!({ "name": "veil_exec", "arguments": {
+            "command": "sleep 30", "env": {}, "timeout_seconds": 1,
+        }}),
+    ));
+    assert!(ran.contains("killed after 1 s"), "{ran}");
 
     let refused = mcp.call(
         "tools/call",
@@ -935,7 +973,49 @@ fn an_agent_running_its_own_commands() {
         }}),
     );
     assert_eq!(refused["result"]["isError"], json!(true), "{refused}");
+    assert!(refused.to_string().contains("--allow"), "{refused}");
     assert!(!refused.to_string().contains("scenario-root-password"));
+
+    // A generated value is stored and bound in veil.toml, and never shown to the agent.
+    let stored = tool_text(&mcp.call(
+        "tools/call",
+        json!({ "name": "veil_set", "arguments": {
+            "target": "WEBHOOK_SECRET", "generate": { "length": 40, "charset": "hex" }, "cwd": "project",
+        }}),
+    ));
+    assert!(
+        stored.contains("veil://example/WEBHOOK_SECRET/password written"),
+        "{stored}"
+    );
+    assert!(stored.contains("bound to WEBHOOK_SECRET"), "{stored}");
+    let declaration = std::fs::read_to_string(project.join("veil.toml")).expect("veil.toml");
+    assert!(declaration.contains("WEBHOOK_SECRET"), "{declaration}");
+    let checked = tool_text(&mcp.call(
+        "tools/call",
+        json!({ "name": "veil_exec", "arguments": {
+            "command": "echo \"$WEBHOOK_SECRET\" | grep -Eq '^[0-9a-f]{40}$' && echo shape-ok",
+            "env": { "WEBHOOK_SECRET": "WEBHOOK_SECRET" },
+            "cwd": "project",
+        }}),
+    ));
+    assert!(checked.contains("shape-ok"), "{checked}");
+
+    let refused = mcp.call(
+        "tools/call",
+        json!({ "name": "veil_set", "arguments": {
+            "target": "veil://admin/root/password", "value": "agent-chosen",
+        }}),
+    );
+    assert_eq!(refused["result"]["isError"], json!(true), "{refused}");
+
+    // Deliveries of Items in scope, by name; others stay hidden.
+    let audited = tool_text(&mcp.call(
+        "tools/call",
+        json!({ "name": "veil_audit", "arguments": { "limit": 100 } }),
+    ));
+    assert!(audited.contains("example/demo-service"), "{audited}");
+    assert!(!audited.contains("admin"), "{audited}");
+
     let stderr = mcp.finish();
     assert!(!stderr.contains("demo-scenario:MCP") && !stderr.contains("scenario-root-password"));
 
@@ -945,7 +1025,16 @@ fn an_agent_running_its_own_commands() {
         &dir,
         &["--allow", "veil://example/*", "--allow-reveal"],
     );
-    assert_eq!(mcp.tools(), vec!["veil_list", "veil_exec", "veil_reveal"]);
+    assert_eq!(
+        mcp.tools(),
+        vec![
+            "veil_list",
+            "veil_exec",
+            "veil_set",
+            "veil_audit",
+            "veil_reveal"
+        ]
+    );
     let revealed = mcp.call(
         "tools/call",
         json!({ "name": "veil_reveal", "arguments": { "reference": "veil://example/demo-service/password" } }),
@@ -953,6 +1042,14 @@ fn an_agent_running_its_own_commands() {
     assert!(
         revealed.to_string().contains("demo-scenario:MCP"),
         "{revealed}"
+    );
+    let generated = tool_text(&mcp.call(
+        "tools/call",
+        json!({ "name": "veil_reveal", "arguments": { "reference": "veil://example/WEBHOOK_SECRET/password" } }),
+    ));
+    assert!(
+        !stored.contains(&generated),
+        "the generated value reached the agent"
     );
     mcp.finish();
 }

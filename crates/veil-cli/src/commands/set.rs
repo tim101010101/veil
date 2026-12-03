@@ -43,6 +43,31 @@ pub fn run(options: Options) -> Result<()> {
             "Supply set --stdin or --file when input cannot be prompted.",
         )?,
     };
+    let revision = write(&reference, &value)?;
+
+    if let (Some(name), Some(declaration)) = (new_binding, declaration.as_mut()) {
+        declaration.env.insert(name, reference.to_string());
+        declaration.write(&dir)?;
+    }
+
+    if options.json {
+        println!(
+            "{}",
+            serde_json::json!({ "reference": reference.to_string(), "revision": revision })
+        );
+    } else {
+        crate::ui::success(format!("{reference} updated"));
+        crate::ui::notice(
+            "warning",
+            "Running processes still hold the old value; restart them.",
+        );
+    }
+    Ok(())
+}
+
+/// Writes `value` into the field `reference` names, creating its Item when needed, and returns
+/// the Item's new revision. Needs a live management session.
+pub fn write(reference: &Reference, value: &str) -> Result<u64> {
     let mut opened = Opened::load_owner()?;
     let writer = Writer::new(&opened)?;
 
@@ -61,32 +86,13 @@ pub fn run(options: Options) -> Result<()> {
     let existing = opened.view.find_item(vault, &reference.item)?;
     let mut item =
         existing.map_or_else(|| Item::login(&reference.item), |found| found.item.clone());
-    item.set_field(&reference.field, &value);
-    let written = writer.put_item(vault, existing, &item)?;
-
-    if let (Some(name), Some(declaration)) = (new_binding, declaration.as_mut()) {
-        declaration.env.insert(name, reference.to_string());
-        declaration.write(&dir)?;
-    }
-
-    if options.json {
-        println!(
-            "{}",
-            serde_json::json!({ "reference": reference.to_string(), "revision": written.revision })
-        );
-    } else {
-        crate::ui::success(format!("{reference} updated"));
-        crate::ui::notice(
-            "warning",
-            "Running processes still hold the old value; restart them.",
-        );
-    }
-    Ok(())
+    item.set_field(&reference.field, value);
+    Ok(writer.put_item(vault, existing, &item)?.revision)
 }
 
 /// What to write: a reference given outright, a variable bound in `veil.toml`, or a new
 /// variable in the declared Vault (returned so the binding can be added).
-fn target(target: &str, declaration: Option<&VeilToml>) -> Result<(Reference, Option<String>)> {
+pub fn target(target: &str, declaration: Option<&VeilToml>) -> Result<(Reference, Option<String>)> {
     if target.starts_with("veil://") {
         return Ok((
             target

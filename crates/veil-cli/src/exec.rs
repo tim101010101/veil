@@ -50,19 +50,106 @@ pub fn run(child: &Child<'_>) -> Result<i32> {
     }
 }
 
-/// Runs the child with its output captured and redacted; returns the exit code, stdout, and
-/// stderr. Used where the output goes back to a caller rather than to a stream.
-pub fn capture(child: &Child<'_>) -> Result<(i32, Vec<u8>, Vec<u8>)> {
-    let output = command(child)
-        .stdin(Stdio::null())
-        .output()
+/// How to run a child whose output goes back to a caller rather than to a stream.
+pub struct Capture<'a> {
+    /// Working directory; the current one when absent.
+    pub dir: Option<&'a std::path::Path>,
+    /// Bytes for its stdin; it reads end-of-file at once when absent.
+    pub stdin: Option<&'a [u8]>,
+    /// How long it may run before its process group is killed.
+    pub timeout: std::time::Duration,
+}
+
+/// What a captured child left behind: its exit code and its redacted output.
+pub struct Captured {
+    /// Exit code, `128 + signal` when killed.
+    pub code: i32,
+    /// Whether it was killed for running past the timeout.
+    pub timed_out: bool,
+    /// Its stdout, redacted.
+    pub stdout: Vec<u8>,
+    /// Its stderr, redacted.
+    pub stderr: Vec<u8>,
+}
+
+/// Runs the child in its own process group with its output captured and redacted. The group is
+/// killed at the timeout, and once the child exits, so nothing it started keeps running with
+/// the delivered values or holds the captured pipes open.
+pub fn capture(child: &Child<'_>, how: &Capture<'_>) -> Result<Captured> {
+    use std::os::unix::process::CommandExt as _;
+
+    let mut command = command(child);
+    command
+        .stdin(if how.stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0);
+    if let Some(dir) = how.dir {
+        command.current_dir(dir);
+    }
+    let mut process = command
+        .spawn()
         .with_context(|| format!("cannot run {}", child.program))?;
+    if let (Some(bytes), Some(mut pipe)) = (how.stdin, process.stdin.take()) {
+        let bytes = bytes.to_vec();
+        // A child that stops reading must not block the wait: write from a thread.
+        std::thread::spawn(move || {
+            let _ = pipe.write_all(&bytes);
+        });
+    }
+    let stdout = drain(process.stdout.take());
+    let stderr = drain(process.stderr.take());
+
+    let deadline = std::time::Instant::now() + how.timeout;
+    let mut timed_out = false;
+    let status = loop {
+        if let Some(status) = process.try_wait().context(Started)? {
+            break status;
+        }
+        if std::time::Instant::now() >= deadline {
+            timed_out = true;
+            kill_group(&process);
+            break process.wait().context(Started)?;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    kill_group(&process);
+
     let values = child.redact.clone().unwrap_or_default();
-    Ok((
-        output.status.code().unwrap_or(1),
-        crate::redact::redact_all(&values, &output.stdout),
-        crate::redact::redact_all(&values, &output.stderr),
-    ))
+    let collect = |reader: std::thread::JoinHandle<Vec<u8>>| {
+        crate::redact::redact_all(&values, &reader.join().unwrap_or_default())
+    };
+    Ok(Captured {
+        code: exit_code(status),
+        timed_out,
+        stdout: collect(stdout),
+        stderr: collect(stderr),
+    })
+}
+
+fn drain(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        bytes
+    })
+}
+
+fn kill_group(process: &std::process::Child) {
+    let Ok(group) = i32::try_from(process.id()) else {
+        return;
+    };
+    // The group may already be gone; there is nothing left to stop then.
+    let _ = nix::sys::signal::killpg(
+        nix::unistd::Pid::from_raw(group),
+        nix::sys::signal::Signal::SIGKILL,
+    );
 }
 
 fn command(child: &Child<'_>) -> Command {
