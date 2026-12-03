@@ -126,6 +126,26 @@ These are optional integrations, not prerequisites for ordinary CLI use.
 | A lost password | Recovery code plus a new Device | `veil recover` |
 | Offline | Cached ciphertext within a 15-minute window | automatic |
 
+## Agents
+
+`veil mcp --allow <pattern>…` serves an agent over stdio. Register it once in the agent host's
+user configuration; it works in whatever project the agent opens. Each tool mirrors a command,
+and every reference a tool touches must match the scope:
+
+| Tool | Mirrors | What the agent gets |
+| --- | --- | --- |
+| `veil_list` | `veil list` | The project's `veil.toml` bindings with their status, then references in scope by Vault with its approval policy |
+| `veil_exec` | `veil run` | Exit code and redacted output. A string runs through `sh -c`; without `env`, the project's bindings are delivered. `cwd`, `stdin`, and a timeout (default 300 s) are optional; each stream keeps its last 32 KiB |
+| `veil_set` | `veil set` | Writes a value the agent supplies, or generates one it never sees; a new name is bound in `veil.toml` |
+| `veil_audit` | `veil audit` | Recent deliveries of Items in scope, by name; other Items are left out |
+| `veil_reveal` | `veil get` | A value; offered only with `--allow-reveal` |
+
+`env` values and `target` accept a `veil.toml` name or a reference. A command runs in its own
+process group, which is killed when it exits or times out, so nothing it started keeps the
+values. Errors carry the next step for the person; a refused approval is final for that call.
+Writes need a live management session, like `veil set`. The tools carry MCP read-only and
+destructive hints so the host can ask before a write or a command.
+
 ## Keep client state and keys
 
 By default, client state lives in `$XDG_CONFIG_HOME/veil`, or `~/.config/veil` when
