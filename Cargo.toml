@@ -44,7 +44,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal
 toml = "1"
 rpassword = "7"
 ureq = { version = "2", features = ["json"] }
-jsonwebtoken = "9"
+jsonwebtoken = "12"
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.7", features = ["trace"] }
 tracing = "0.1"
